@@ -1,4 +1,4 @@
-import { vec4 } from "gl-matrix";
+import { vec3, vec4 } from "gl-matrix";
 import type { Component } from "./Component.ts";
 import { Mesh } from "./components/Mesh.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
@@ -70,4 +70,55 @@ export async function createTempTexture(color?: vec4) {
     const texture = new ImageData(raw, 1, 1);
     const bitmap = await createImageBitmap(texture);
     return bitmap;
+}
+
+export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
+
+const computePrimitiveAABB = (
+  primitive: Primitive,
+) => {
+  const v = primitive.vertices;
+  if (!v || v.length < 3) return null;
+
+  const min: vec3 = [Infinity, Infinity, Infinity];
+  const max: vec3 = [-Infinity, -Infinity, -Infinity];
+
+  for (let i = 0; i + 2 < v.length; i += 3) {
+    const x = v[i];
+    const y = v[i + 1];
+    const z = v[i + 2];
+
+    if (x < min[0]) min[0] = x;
+    if (y < min[1]) min[1] = y;
+    if (z < min[2]) min[2] = z;
+
+    if (x > max[0]) max[0] = x;
+    if (y > max[1]) max[1] = y;
+    if (z > max[2]) max[2] = z;
+  }
+
+  if (!Number.isFinite(min[0])) return null;
+  return { min, max };
+}
+
+export const computeMeshAABB = (mesh: Mesh) => {
+  if (!mesh.primitives || mesh.primitives.size === 0) return null;
+
+    const min: vec3 = [Infinity, Infinity, Infinity];
+    const max: vec3 = [-Infinity, -Infinity, -Infinity];
+
+    for (const primList of mesh.primitives.values()) {
+      for (const primitive of primList) {
+        const primBounds = computePrimitiveAABB(primitive);
+        if (!primBounds) continue;
+
+        for (let i = 0; i < 3; i++) {
+          if (primBounds.min[i] < min[i]) min[i] = primBounds.min[i];
+          if (primBounds.max[i] > max[i]) max[i] = primBounds.max[i];
+        }
+      }
+    }
+
+    if (!Number.isFinite(min[0])) return null;
+    return { min, max };
 }

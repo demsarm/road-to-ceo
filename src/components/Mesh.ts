@@ -1,5 +1,6 @@
 import type { Component } from "../Component.ts";
 import type { Primitive } from "../data/Primitive.ts";
+import type { Entity } from "../Entity.ts";
 import type { MaterialConstructor } from "../Utils.ts";
 
 
@@ -10,7 +11,7 @@ import type { MaterialConstructor } from "../Utils.ts";
 export class Mesh implements Component {
     primitives: Map<MaterialConstructor, Primitive[]> = new Map();
 
-    constructor() {}
+    constructor(public visible: boolean = true) {}
 
     /**
      * Adds a primitive to mesh.

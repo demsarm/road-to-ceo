@@ -9,40 +9,34 @@ import { GLTFParser } from "./parsers/GLTFParser.ts";
 import { Camera } from "./components/Camera.ts";
 import { computeSkins } from "./systems/SkinningSystem.ts";
 import { KeyframeAnimations } from "./components/KeyframeAnimation.ts";
+import { Transform } from "./components/Transform.ts";
+import { quat, vec3 } from "gl-matrix";
+import { InputSystem } from "./systems/InputSystem.ts";
+import { Player } from "./components/Player.ts";
+import { Mesh } from "./components/Mesh.ts";
+import { Trigger } from "./components/Trigger.ts";
+import { AABB } from "./components/AABB.ts";
+import { computeMeshAABB } from "./Utils.ts";
 
 
 // ------ Create sample scene ------ //
 
 const gltfParser = new GLTFParser();
-/* const gltfContent = await fetch("data/demo_scene.gltf").then((r) => r.text());
-gltfParser.setJson(gltfContent, 'data/');
 
-const scene = await gltfParser.parseScene(0);
-if (!scene) {
-    throw Error("Could not get GLTF scene!");
-}
-console.log(scene);
-const icosphere = scene.getEntityByName('Icosphere');
-if (icosphere) {
-    playAnimation(scene, icosphere, 'IkosferaAkcija');
-}
-
-const cylinder = scene.getEntityByName('Okostje');
-if (cylinder) {
-    playAnimation(scene, cylinder, 'OkostjeAkcija')
-}*/
-
-const gltfContent = await fetch("data/little_guy.gltf").then((r) => r.text());
+const gltfContent = await fetch("data/thing.gltf").then((r) => r.text());
 gltfParser.setJson(gltfContent, 'data/');
 const scene = await gltfParser.parseScene(0);
 if (!scene) {
     throw Error("Could not get GLTF scene!");
 }
-console.log(scene);
-const player = scene.getEntityByName('Okostje');
+// console.log(scene);
+const player = scene.getEntityByName('Player');
 if (player) {
-    playAnimation(scene, player, 'dance');
+    // playAnimation(scene, player, 'dance');
 }
+
+const bounds = scene.getEntityByName("PlayerBounds");
+const obstacleDespawnTrigger = scene.getEntityByName("ObstacleDespawn_tri");
 
 
 // ------ Initalize GPU/Rendering specific interfaces ------ //
@@ -108,14 +102,32 @@ resize();
 
 // ------ Start game loop ------ //
 
+InputSystem.init();
+player?.addComponent(new Player(player))
+
+const boundsMesh = bounds?.getComponent(Mesh);
+if (boundsMesh) boundsMesh.visible = false;
+
+const obstacleDespawnTriggerMesh = obstacleDespawnTrigger?.getComponent(Mesh)
+if (obstacleDespawnTriggerMesh) {
+  obstacleDespawnTriggerMesh.visible = false;
+  const {min, max} = computeMeshAABB(obstacleDespawnTriggerMesh) ?? { min: vec3.fromValues(0, 0, 0), max: vec3.fromValues(0, 0, 0) };
+  const obsDespTrig = new Trigger(new AABB(min, max), () => console.log("bleh"));
+  obstacleDespawnTrigger!!.addComponent(obsDespTrig)
+}
+
 let lastTime = performance.now();
 function update(timestamp: number) {
     if (!scene) {
         return;
     }
 
-    const dt = (timestamp - lastTime) / 1000;
+    const dt = Math.min((timestamp - lastTime) / 1000, 10);
     lastTime = timestamp;
+
+
+
+    player?.getComponent(Player)?.update(dt);
 
     animateScene(scene, dt);
     computeTransforms(scene);

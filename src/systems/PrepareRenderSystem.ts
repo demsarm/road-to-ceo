@@ -17,7 +17,7 @@ export async function prepareRendering(state: RenderState, scene: Scene) {
 
     for (const entity of scene.entities) {
         const mesh = entity.getComponent(Mesh);
-        if (mesh) {
+        if (mesh && mesh.visible) {
             const primitives = mesh.getPrimitivesByMaterial(BasicMaterial) ?? [];
             for (const primitive of primitives) {
                 const material = primitive.material as BasicMaterial;

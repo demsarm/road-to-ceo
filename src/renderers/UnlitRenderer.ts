@@ -267,7 +267,7 @@ export class UnlitRenderer {
         pass.setBindGroup(0, this.frameBindGroup);
         for (const entity of scene.entities) {
             const mesh = entity.getComponent(Mesh);
-            if (!mesh) {
+            if (!mesh || !mesh.visible) {
                 continue;
             }
 
