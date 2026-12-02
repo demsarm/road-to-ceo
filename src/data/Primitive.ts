@@ -1,6 +1,7 @@
 import type { Material } from "./Material.ts";
 
 
+
 /**
  * The smallest unit of the model.
  * Mesh is composed of primitives.
