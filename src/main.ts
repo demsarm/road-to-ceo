@@ -12,7 +12,9 @@ import { KeyframeAnimations } from "./components/KeyframeAnimation.ts";
 import { Transform } from "./components/Transform.ts";
 import { quat, vec3 } from "gl-matrix";
 import { InputSystem } from "./systems/InputSystem.ts";
-import { Player } from "./components/Player.ts";
+import { AUTO_FORWARD_SPEED, Player } from "./components/Player.ts";
+import { Platform } from "./components/Platform.ts";
+import { Shadow } from "./components/Shadow.ts";
 import { Mesh } from "./components/Mesh.ts";
 import { Trigger } from "./components/Trigger.ts";
 import { AABB } from "./components/AABB.ts";
@@ -35,8 +37,35 @@ if (player) {
     // playAnimation(scene, player, 'dance');
 }
 
+const playerTransform = player?.getComponent(Transform);
+const cameraEntity = scene.getEntitiesByComponent(Camera)[0];
+const cameraTransform = cameraEntity?.getComponent(Transform);
+if (playerTransform) {
+    playerTransform.scale = vec3.scale(
+        vec3.create(),
+        playerTransform.scale,
+        0.75
+    );
+}
+
+const platforms: Platform[] = [];
+for (const entity of scene.entities) {
+    if (/^Platform\d+$/.test(entity.name ?? "")) {
+        const platform = new Platform(entity);
+        entity.addComponent(platform);
+        platforms.push(platform);
+    }
+}
+
+const shadow = playerTransform
+    ? await Shadow.create(playerTransform)
+    : null;
+if (shadow) {
+    scene.addEntity(shadow.entity);
+}
+
 const bounds = scene.getEntityByName("PlayerBounds");
-const obstacleDespawnTrigger = scene.getEntityByName("ObstacleDespawn_tri");
+const platformDespawnTrigger = scene.getEntityByName("PlatformDespawn_tri");
 
 
 // ------ Initalize GPU/Rendering specific interfaces ------ //
@@ -103,17 +132,19 @@ resize();
 // ------ Start game loop ------ //
 
 InputSystem.init();
-player?.addComponent(new Player(player))
+if (player && cameraTransform) {
+    player.addComponent(new Player(player, platforms, cameraTransform));
+}
 
 const boundsMesh = bounds?.getComponent(Mesh);
 if (boundsMesh) boundsMesh.visible = false;
 
-const obstacleDespawnTriggerMesh = obstacleDespawnTrigger?.getComponent(Mesh)
-if (obstacleDespawnTriggerMesh) {
-  obstacleDespawnTriggerMesh.visible = false;
-  const {min, max} = computeMeshAABB(obstacleDespawnTriggerMesh) ?? { min: vec3.fromValues(0, 0, 0), max: vec3.fromValues(0, 0, 0) };
-  const obsDespTrig = new Trigger(new AABB(min, max), () => console.log("bleh"));
-  obstacleDespawnTrigger!!.addComponent(obsDespTrig)
+const platformDespawnTriggerMesh = platformDespawnTrigger?.getComponent(Mesh)
+if (platformDespawnTriggerMesh) {
+  platformDespawnTriggerMesh.visible = false;
+  const {min, max} = computeMeshAABB(platformDespawnTriggerMesh) ?? { min: vec3.fromValues(0, 0, 0), max: vec3.fromValues(0, 0, 0) };
+  const platformDespawnTriggerComponent = new Trigger(new AABB(min, max), () => console.log("bleh"));
+  platformDespawnTrigger!!.addComponent(platformDespawnTriggerComponent)
 }
 
 let lastTime = performance.now();
@@ -127,7 +158,13 @@ function update(timestamp: number) {
 
 
 
+    if (playerTransform && cameraTransform) {
+        const cameraLocation = cameraTransform.location;
+        cameraLocation[2] -= AUTO_FORWARD_SPEED * dt;
+        cameraTransform.location = cameraLocation;
+    }
     player?.getComponent(Player)?.update(dt);
+    shadow?.update();
 
     animateScene(scene, dt);
     computeTransforms(scene);

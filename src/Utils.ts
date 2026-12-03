@@ -83,7 +83,7 @@ const computePrimitiveAABB = (
   const min: vec3 = [Infinity, Infinity, Infinity];
   const max: vec3 = [-Infinity, -Infinity, -Infinity];
 
-  for (let i = 0; i + 2 < v.length; i += 3) {
+  for (let i = 0; i + 2 < v.length; i += 11) {
     const x = v[i];
     const y = v[i + 1];
     const z = v[i + 2];
